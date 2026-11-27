@@ -10,8 +10,8 @@ import (
 	"path/filepath"
 )
 
-//go:embed assets/microsocks
-var microsocksBin []byte
+//go:embed assets/relay-server
+var relayServerBin []byte
 
 //go:embed assets/linux/adb
 var adbBin []byte
@@ -20,9 +20,9 @@ var adbBin []byte
 var tun2socksBin []byte
 
 type EmbeddedBins struct {
-	ADB        string
-	Microsocks string
-	Tun2Socks  string
+	ADB         string
+	RelayServer string
+	Tun2Socks   string
 }
 
 func extractBinaries() (*EmbeddedBins, error) {
@@ -32,15 +32,15 @@ func extractBinaries() (*EmbeddedBins, error) {
 	}
 
 	bins := &EmbeddedBins{
-		ADB:        filepath.Join(dir, "adb"),
-		Microsocks: filepath.Join(dir, "microsocks"),
-		Tun2Socks:  filepath.Join(dir, "tun2socks"),
+		ADB:         filepath.Join(dir, "adb"),
+		RelayServer: filepath.Join(dir, "relay-server"),
+		Tun2Socks:   filepath.Join(dir, "tun2socks"),
 	}
 
 	files := map[string][]byte{
-		bins.ADB:        adbBin,
-		bins.Microsocks: microsocksBin,
-		bins.Tun2Socks:  tun2socksBin,
+		bins.ADB:         adbBin,
+		bins.RelayServer: relayServerBin,
+		bins.Tun2Socks:   tun2socksBin,
 	}
 
 	for path, data := range files {

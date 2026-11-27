@@ -55,11 +55,14 @@ func (t *TunManager) Start(proxyAddr string) error {
 		return nil
 	}
 
-	// 잔여 tun0 제거 (tun2socks가 직접 생성하도록 비워둠)
 	_ = exec.Command("ip", "link", "del", tunDev).Run()
 
-	// 1. tun2socks를 먼저 실행해 tun0 생성 및 연결 유지
-	cmd := exec.Command(t.binPath, "--device", tunDev, "--proxy", "socks5://"+proxyAddr)
+	// 1. tun2socks가 직접 tun0 인터페이스 생성
+	cmd := exec.Command(t.binPath,
+		"--device", tunDev,
+		"--proxy", "relay://"+proxyAddr,
+		"--loglevel", "error",
+	)
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 	if err := cmd.Start(); err != nil {
@@ -71,7 +74,6 @@ func (t *TunManager) Start(proxyAddr string) error {
 		exitCh <- cmd.Wait()
 	}()
 
-	// tun2socks가 tun0 인터페이스를 생성할 때까지 최대 3초 대기
 	ready := false
 	for i := 0; i < 30; i++ {
 		select {
@@ -90,15 +92,15 @@ func (t *TunManager) Start(proxyAddr string) error {
 		return fmt.Errorf("tun2socks가 %s 인터페이스를 생성하지 못했습니다", tunDev)
 	}
 
-	// 2. tun0가 활성화된 상태에서 IP, 라우팅, DoT DNS 적용
+	// 2. IP, 라우팅(metric 2000), DNS 설정
 	setupCmds := [][]string{
-		{"ip", "addr", "add", "198.18.0.1/15", "dev", tunDev},
+		{"ip", "addr", "replace", "198.18.0.1/15", "dev", tunDev},
 		{"ip", "link", "set", "dev", tunDev, "up"},
 		{"ip", "route", "replace", "default", "dev", tunDev, "metric", "2000"},
 		{"resolvectl", "dns", tunDev, "1.1.1.1#cloudflare-dns.com", "8.8.8.8#dns.google"},
 		{"resolvectl", "domain", tunDev, "~."},
 		{"resolvectl", "default-route", tunDev, "yes"},
-		{"resolvectl", "dnsovertls", tunDev, "yes"},
+		{"resolvectl", "dnsovertls", tunDev, "opportunistic"},
 		{"resolvectl", "flush-caches"},
 	}
 	for _, c := range setupCmds {
@@ -120,7 +122,7 @@ func (t *TunManager) Start(proxyAddr string) error {
 		t.mu.Unlock()
 	}(cmd)
 
-	log.Printf("[TUN] %s 활성화 완료 -> socks5://%s (모든 TCP/DNS 트래픽 라우팅)\n", tunDev, proxyAddr)
+	log.Printf("[TUN] %s 활성화 완료 -> relay://%s (TCP/UDP/QUIC 전체 라우팅)\n", tunDev, proxyAddr)
 	return nil
 }
 
