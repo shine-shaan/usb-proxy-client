@@ -4,7 +4,7 @@ package main
 
 import (
 	"fmt"
-	"log"
+	"log/slog"
 	"os"
 	"os/exec"
 	"strings"
@@ -71,7 +71,7 @@ func (t *TunManager) Start(proxyAddr string) error {
 	cmd := exec.Command(t.binPath,
 		"--device", tunDev,
 		"--proxy", "relay://"+proxyAddr,
-		"--loglevel", "error",
+		"--loglevel", "warn",
 	)
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
@@ -102,11 +102,13 @@ func (t *TunManager) Start(proxyAddr string) error {
 		return fmt.Errorf("tun2socks가 %s 인터페이스를 생성하지 못했습니다", tunDev)
 	}
 
+	_ = exec.Command("route", "-n", "delete", "default", "-interface", tunDev).Run()
+	_ = exec.Command("route", "-n", "delete", "-net", "198.18.0.0/15", "-interface", tunDev).Run()
+
 	setupCmds := [][]string{
-		{"ifconfig", tunDev, "inet", "198.18.0.1", "198.18.0.1", "up"},
-		{"route", "-n", "add", "-net", "198.18.0.0/15", "198.18.0.1"},
-		{"route", "-n", "add", "-net", "0.0.0.0/1", "198.18.0.1"},
-		{"route", "-n", "add", "-net", "128.0.0.0/1", "198.18.0.1"},
+		{"ifconfig", tunDev, "inet", "198.18.0.1", "198.18.0.2", "netmask", "255.254.0.0", "up"},
+		{"route", "-n", "add", "-net", "198.18.0.0/15", "-interface", tunDev},
+		{"route", "-n", "add", "default", "-interface", tunDev},
 	}
 	for _, c := range setupCmds {
 		if out, err := exec.Command(c[0], c[1:]...).CombinedOutput(); err != nil {
@@ -116,6 +118,7 @@ func (t *TunManager) Start(proxyAddr string) error {
 	}
 
 	if err := setMacDNS(); err != nil {
+		_ = exec.Command("route", "-n", "delete", "default", "-interface", tunDev).Run()
 		_ = cmd.Process.Kill()
 		return fmt.Errorf("macOS DNS 설정 실패: %w", err)
 	}
@@ -132,7 +135,7 @@ func (t *TunManager) Start(proxyAddr string) error {
 		t.mu.Unlock()
 	}(cmd)
 
-	log.Printf("[TUN] %s 활성화 완료 -> relay://%s (TCP/UDP/QUIC 전체 라우팅)\n", tunDev, proxyAddr)
+	slog.Info("가상 랜카드 활성화 완료 (TCP/UDP/QUIC 전체 라우팅)", "component", "TUN", "dev", tunDev, "proxy", "relay://"+proxyAddr)
 	return nil
 }
 
@@ -146,6 +149,9 @@ func (t *TunManager) Stop() {
 
 	wasActive := t.active || tunExists()
 
+	_ = exec.Command("route", "-n", "delete", "default", "-interface", tunDev).Run()
+	_ = exec.Command("route", "-n", "delete", "-net", "198.18.0.0/15", "-interface", tunDev).Run()
+
 	if t.cmd != nil && t.cmd.Process != nil {
 		_ = t.cmd.Process.Kill()
 	}
@@ -156,7 +162,7 @@ func (t *TunManager) Stop() {
 	t.cleanedOnce = true
 
 	if wasActive {
-		log.Printf("[TUN] %s 비활성화 완료 (직접 네트워크 복귀 또는 USB 대기)\n", tunDev)
+		slog.Info("가상 랜카드 비활성화 완료 (직접 네트워크 복귀 또는 USB 대기)", "component", "TUN", "dev", tunDev)
 	}
 }
 
@@ -172,35 +178,49 @@ func runScutil(script string) (string, error) {
 }
 
 func setMacDNS() error {
-	script := strings.Join([]string{
+	serviceScript := strings.Join([]string{
 		"open",
 		"d.init",
-		"d.add ServerAddresses * 1.1.1.1 8.8.8.8",
-		`d.add SupplementalMatchDomains * ""`,
-		"set State:/Network/Service/usb-proxy/DNS",
-		"d.init",
-		"d.add ServerAddresses * 1.1.1.1 8.8.8.8",
-		"d.add USBProxyMarker 1",
-		"set State:/Network/Global/DNS",
+		"d.add PrimaryRank First",
+		"set State:/Network/Service/usb-proxy",
 		"d.init",
 		"d.add InterfaceName " + tunDev,
 		"d.add Addresses * 198.18.0.1",
-		"d.add DestAddresses * 198.18.0.1",
-		"d.add Router 198.18.0.1",
+		"d.add DestAddresses * 198.18.0.2",
+		"d.add Router 198.18.0.2",
 		"set State:/Network/Service/usb-proxy/IPv4",
 		"d.init",
-		"d.add PrimaryInterface " + tunDev,
-		"d.add PrimaryService usb-proxy",
-		"d.add Router 198.18.0.1",
-		"d.add USBProxyMarker 1",
-		"set State:/Network/Global/IPv4",
+		"d.add ServerAddresses * 1.1.1.1 8.8.8.8",
+		"set State:/Network/Service/usb-proxy/DNS",
 		"quit",
 		"",
 	}, "\n")
 
-	if out, err := runScutil(script); err != nil {
+	if out, err := runScutil(serviceScript); err != nil {
 		return fmt.Errorf("%v (%s)", err, strings.TrimSpace(out))
 	}
+
+	time.Sleep(250 * time.Millisecond)
+	globalOut, _ := runScutil("open\nshow State:/Network/Global/DNS\nquit\n")
+	if !strings.Contains(globalOut, "1.1.1.1") {
+		globalScript := strings.Join([]string{
+			"open",
+			"d.init",
+			"d.add ServerAddresses * 1.1.1.1 8.8.8.8",
+			"d.add USBProxyMarker 1",
+			"set State:/Network/Global/DNS",
+			"d.init",
+			"d.add PrimaryInterface " + tunDev,
+			"d.add PrimaryService usb-proxy",
+			"d.add Router 198.18.0.2",
+			"d.add USBProxyMarker 1",
+			"set State:/Network/Global/IPv4",
+			"quit",
+			"",
+		}, "\n")
+		_, _ = runScutil(globalScript)
+	}
+
 	flushMacDNSCache()
 	return nil
 }
@@ -210,6 +230,7 @@ func clearMacDNS() {
 		"open",
 		"remove State:/Network/Service/usb-proxy/DNS",
 		"remove State:/Network/Service/usb-proxy/IPv4",
+		"remove State:/Network/Service/usb-proxy",
 	}
 
 	if out, err := runScutil("open\nshow State:/Network/Global/DNS\nquit\n"); err == nil && strings.Contains(out, "USBProxyMarker") {

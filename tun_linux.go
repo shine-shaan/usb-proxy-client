@@ -4,7 +4,7 @@ package main
 
 import (
 	"fmt"
-	"log"
+	"log/slog"
 	"os"
 	"os/exec"
 	"strings"
@@ -25,7 +25,6 @@ func newTunManager(tun2socksPath string) *TunManager {
 	return &TunManager{binPath: tun2socksPath}
 }
 
-// 이더넷 또는 와이파이 기본 게이트웨이 존재 여부 확인
 func hasDirectNetwork() bool {
 	for _, args := range [][]string{
 		{"-4", "route", "show", "default"},
@@ -57,7 +56,6 @@ func (t *TunManager) Start(proxyAddr string) error {
 
 	_ = exec.Command("ip", "link", "del", tunDev).Run()
 
-	// 1. tun2socks가 직접 tun0 인터페이스 생성
 	cmd := exec.Command(t.binPath,
 		"--device", tunDev,
 		"--proxy", "relay://"+proxyAddr,
@@ -92,7 +90,6 @@ func (t *TunManager) Start(proxyAddr string) error {
 		return fmt.Errorf("tun2socks가 %s 인터페이스를 생성하지 못했습니다", tunDev)
 	}
 
-	// 2. IP, 라우팅(metric 2000), DNS 설정
 	setupCmds := [][]string{
 		{"ip", "addr", "replace", "198.18.0.1/15", "dev", tunDev},
 		{"ip", "link", "set", "dev", tunDev, "up"},
@@ -122,7 +119,7 @@ func (t *TunManager) Start(proxyAddr string) error {
 		t.mu.Unlock()
 	}(cmd)
 
-	log.Printf("[TUN] %s 활성화 완료 -> relay://%s (TCP/UDP/QUIC 전체 라우팅)\n", tunDev, proxyAddr)
+	slog.Info("가상 랜카드 활성화 완료 (TCP/UDP/QUIC 전체 라우팅)", "component", "TUN", "dev", tunDev, "proxy", "relay://"+proxyAddr)
 	return nil
 }
 
@@ -140,7 +137,7 @@ func (t *TunManager) Stop() {
 	_ = exec.Command("ip", "link", "del", tunDev).Run()
 	t.cmd = nil
 	t.active = false
-	log.Printf("[TUN] %s 비활성화 완료 (직접 네트워크 복귀 또는 USB 대기)\n", tunDev)
+	slog.Info("가상 랜카드 비활성화 완료 (직접 네트워크 복귀 또는 USB 대기)", "component", "TUN", "dev", tunDev)
 }
 
 func tunExists() bool {

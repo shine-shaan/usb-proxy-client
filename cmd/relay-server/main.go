@@ -6,9 +6,11 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"log"
+	"log/slog"
 	"net"
+	"os"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -28,19 +30,40 @@ func init() {
 	}
 }
 
+func parseLogLevel(s string) slog.Level {
+	switch strings.ToLower(strings.TrimSpace(s)) {
+	case "debug":
+		return slog.LevelDebug
+	case "warn", "warning":
+		return slog.LevelWarn
+	case "error":
+		return slog.LevelError
+	default:
+		return slog.LevelInfo
+	}
+}
+
 func main() {
 	addr := flag.String("l", "127.0.0.1:1080", "listen address")
+	levelStr := flag.String("level", "info", "log level (debug, info, warn, error)")
 	flag.Parse()
+
+	logger := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{
+		Level: parseLogLevel(*levelStr),
+	}))
+	slog.SetDefault(logger)
 
 	ln, err := net.Listen("tcp", *addr)
 	if err != nil {
-		log.Fatalf("listen 실패 (%s): %v", *addr, err)
+		slog.Error("listen 실패", "addr", *addr, "err", err)
+		os.Exit(1)
 	}
-	log.Printf("relay-server 실행 중: %s", *addr)
+	slog.Info("relay-server 실행 중", "addr", *addr, "level", *levelStr)
 
 	for {
 		conn, err := ln.Accept()
 		if err != nil {
+			slog.Warn("accept 오류", "err", err)
 			continue
 		}
 		go handleConn(conn)
@@ -53,11 +76,13 @@ func handleConn(conn net.Conn) {
 	_ = conn.SetReadDeadline(time.Now().Add(10 * time.Second))
 	var req relay.Request
 	if _, err := req.ReadFrom(conn); err != nil {
+		slog.Debug("요청 헤더 읽기 실패", "remote", conn.RemoteAddr(), "err", err)
 		return
 	}
 	_ = conn.SetReadDeadline(time.Time{})
 
 	if req.Version != relay.Version1 {
+		slog.Warn("지원하지 않는 프로토콜 버전", "version", req.Version)
 		_ = writeResp(conn, relay.StatusBadRequest)
 		return
 	}
@@ -68,7 +93,7 @@ func handleConn(conn net.Conn) {
 	for _, f := range req.Features {
 		switch v := f.(type) {
 		case *relay.AddrFeature:
-			if v.Host != "" || v.Port != 0 {
+			if v.Port != 0 && v.Host != "" && v.Host != "0.0.0.0" && v.Host != "::" {
 				targetAddr = net.JoinHostPort(v.Host, strconv.Itoa(int(v.Port)))
 			}
 		case *relay.NetworkFeature:
@@ -78,13 +103,18 @@ func handleConn(conn net.Conn) {
 		}
 	}
 
+	// tun2socks 구규격 UDP 요청(Cmd=0x01, 목적지 AddrFeature 없음) 호환
+	if !isUDP && req.Cmd == 0x01 && targetAddr == "" {
+		isUDP = true
+	}
+
 	if isUDP {
 		handleUDP(conn)
 		return
 	}
 
 	if targetAddr == "" {
-		// 클라이언트 생존 확인 프로브(4바이트 빈 요청)에 즉시 응답 반환
+		// 클라이언트 생존 확인 프로브(0x01 0x00 0x00 0x00) 응답
 		_ = writeResp(conn, relay.StatusBadRequest)
 		return
 	}
@@ -104,6 +134,7 @@ func writeResp(w io.Writer, status uint8) error {
 func handleTCP(client net.Conn, targetAddr string) {
 	remote, err := net.DialTimeout("tcp", targetAddr, 10*time.Second)
 	if err != nil {
+		slog.Debug("TCP 목적지 연결 실패", "target", targetAddr, "err", err)
 		_ = writeResp(client, relay.StatusServiceUnavailable)
 		return
 	}
@@ -137,6 +168,7 @@ func handleTCP(client net.Conn, targetAddr string) {
 func handleUDP(conn net.Conn) {
 	pc, err := net.ListenPacket("udp", "")
 	if err != nil {
+		slog.Error("UDP 소켓 생성 실패", "err", err)
 		_ = writeResp(conn, relay.StatusServiceUnavailable)
 		return
 	}
@@ -159,9 +191,15 @@ func handleUDP(conn net.Conn) {
 		for {
 			dst, n, err := readUDPPacket(conn, payload)
 			if err != nil {
+				if err != io.EOF {
+					slog.Warn("UDP 수신 프레임 오류", "err", err)
+				}
 				return
 			}
-			_, _ = pc.WriteTo(payload[:n], dst)
+			if _, err := pc.WriteTo(payload[:n], dst); err != nil {
+				slog.Warn("UDP 외부 전송 오류", "dst", dst.String(), "err", err)
+				return
+			}
 		}
 	}()
 
@@ -186,6 +224,7 @@ func handleUDP(conn net.Conn) {
 			err = writeUDPPacket(conn, udpSrc, inBuf[:n], outBuf)
 			writeMu.Unlock()
 			if err != nil {
+				slog.Warn("UDP 반환 프레임 오류", "err", err)
 				return
 			}
 		}
@@ -194,13 +233,12 @@ func handleUDP(conn net.Conn) {
 	wg.Wait()
 }
 
-// GOST UDP-over-TCP 프레임 읽기: | DLEN(2) | FRAG(1) | ATYP(1) | ADDR(var) | PORT(2) | DATA(DLEN) |
+// GOST UDP-over-TCP 프레임 읽기: | RSV(2) | FRAG(1) | ATYP(1) | ADDR(var) | PORT(2) | DLEN(2) | DATA(DLEN) |
 func readUDPPacket(r io.Reader, payload []byte) (*net.UDPAddr, int, error) {
 	var hdr [4]byte
 	if _, err := io.ReadFull(r, hdr[:]); err != nil {
 		return nil, 0, err
 	}
-	dlen := int(binary.BigEndian.Uint16(hdr[0:2]))
 	atyp := hdr[3]
 
 	var dst *net.UDPAddr
@@ -241,8 +279,14 @@ func readUDPPacket(r io.Reader, payload []byte) (*net.UDPAddr, int, error) {
 		dst = resolved
 
 	default:
-		return nil, 0, fmt.Errorf("지원하지 않는 ATYP: %d", atyp)
+		return nil, 0, fmt.Errorf("지원하지 않는 ATYP: 0x%02x (hdr=%x)", atyp, hdr)
 	}
+
+	var lenBuf [2]byte
+	if _, err := io.ReadFull(r, lenBuf[:]); err != nil {
+		return nil, 0, err
+	}
+	dlen := int(binary.BigEndian.Uint16(lenBuf[:]))
 
 	if _, err := io.ReadFull(r, payload[:dlen]); err != nil {
 		return nil, 0, err
@@ -250,12 +294,13 @@ func readUDPPacket(r io.Reader, payload []byte) (*net.UDPAddr, int, error) {
 	return dst, dlen, nil
 }
 
-// GOST UDP-over-TCP 프레임 쓰기
+// GOST UDP-over-TCP 프레임 쓰기: | RSV(2) | FRAG(1) | ATYP(1) | ADDR(var) | PORT(2) | DLEN(2) | DATA(DLEN) |
 func writeUDPPacket(w io.Writer, src *net.UDPAddr, data, out []byte) error {
 	if len(data) > 65535 {
 		return fmt.Errorf("UDP 페이로드 크기 초과: %d", len(data))
 	}
-	binary.BigEndian.PutUint16(out[0:2], uint16(len(data)))
+	out[0] = 0x00 // RSV
+	out[1] = 0x00 // RSV
 	out[2] = 0x00 // FRAG
 
 	var offset int
@@ -263,12 +308,14 @@ func writeUDPPacket(w io.Writer, src *net.UDPAddr, data, out []byte) error {
 		out[3] = 0x01
 		copy(out[4:8], ip4)
 		binary.BigEndian.PutUint16(out[8:10], uint16(src.Port))
-		offset = 10
+		binary.BigEndian.PutUint16(out[10:12], uint16(len(data)))
+		offset = 12
 	} else if ip16 := src.IP.To16(); ip16 != nil {
 		out[3] = 0x04
 		copy(out[4:20], ip16)
 		binary.BigEndian.PutUint16(out[20:22], uint16(src.Port))
-		offset = 22
+		binary.BigEndian.PutUint16(out[22:24], uint16(len(data)))
+		offset = 24
 	} else {
 		return fmt.Errorf("유효하지 않은 IP 주소: %v", src.IP)
 	}
