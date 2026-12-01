@@ -107,7 +107,7 @@ func handleConn(conn net.Conn) {
 	}
 
 	if isUDP {
-		handleUDP(conn)
+		handleUDP(conn, targetAddr)
 		return
 	}
 
@@ -162,7 +162,92 @@ func handleTCP(client net.Conn, targetAddr string) {
 	wg.Wait()
 }
 
-func handleUDP(conn net.Conn) {
+func handleUDP(conn net.Conn, targetAddr string) {
+	if targetAddr != "" {
+		handleConnectedUDP(conn, targetAddr)
+		return
+	}
+	handleFramedUDP(conn)
+}
+
+// tun2socks 표준 UDP 터널: 핸드셰이크 AddrFeature로 목적지가 고정되며 스트림은 [2바이트 길이][UDP 페이로드]만 전송
+func handleConnectedUDP(conn net.Conn, targetAddr string) {
+	udpAddr, err := net.ResolveUDPAddr("udp", targetAddr)
+	if err != nil {
+		slog.Debug("UDP 목적지 해석 실패", "target", targetAddr, "err", err)
+		_ = writeResp(conn, relay.StatusServiceUnavailable)
+		return
+	}
+
+	udpConn, err := net.DialUDP("udp", nil, udpAddr)
+	if err != nil {
+		slog.Error("UDP 소켓 연결 실패", "target", targetAddr, "err", err)
+		_ = writeResp(conn, relay.StatusServiceUnavailable)
+		return
+	}
+	defer udpConn.Close()
+
+	if err := writeResp(conn, relay.StatusOK); err != nil {
+		return
+	}
+
+	var wg sync.WaitGroup
+	wg.Add(2)
+
+	// TCP 터널 -> 외부 UDP 소켓
+	go func() {
+		defer wg.Done()
+		defer udpConn.Close()
+
+		var lenBuf [2]byte
+		payload := make([]byte, 65535)
+		for {
+			if _, err := io.ReadFull(conn, lenBuf[:]); err != nil {
+				if err != io.EOF {
+					slog.Debug("UDP 길이 헤더 읽기 종료", "target", targetAddr, "err", err)
+				}
+				return
+			}
+			dlen := int(binary.BigEndian.Uint16(lenBuf[:]))
+			if dlen == 0 {
+				continue
+			}
+			if _, err := io.ReadFull(conn, payload[:dlen]); err != nil {
+				slog.Warn("UDP 페이로드 읽기 오류", "target", targetAddr, "err", err)
+				return
+			}
+			if _, err := udpConn.Write(payload[:dlen]); err != nil {
+				slog.Warn("UDP 외부 전송 오류", "target", targetAddr, "err", err)
+				return
+			}
+		}
+	}()
+
+	// 외부 UDP 소켓 -> TCP 터널
+	go func() {
+		defer wg.Done()
+		defer conn.Close()
+
+		outBuf := make([]byte, 65535+2)
+		for {
+			_ = udpConn.SetReadDeadline(time.Now().Add(udpIdleTimeout))
+			n, err := udpConn.Read(outBuf[2:])
+			if err != nil {
+				return
+			}
+			binary.BigEndian.PutUint16(outBuf[:2], uint16(n))
+			if _, err := conn.Write(outBuf[:2+n]); err != nil {
+				slog.Debug("UDP 응답 반환 종료", "target", targetAddr, "err", err)
+				return
+			}
+		}
+	}()
+
+	wg.Wait()
+}
+
+// 목적지 미지정(Associate) UDP 터널 폴백
+func handleFramedUDP(conn net.Conn) {
 	pc, err := net.ListenPacket("udp", "")
 	if err != nil {
 		slog.Error("UDP 소켓 생성 실패", "err", err)
