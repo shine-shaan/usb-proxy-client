@@ -5,21 +5,45 @@ this client is for usb tethering required device user
 
 you may use mobile data with this client
 
+> **Note:** The client automatically stays in standby mode while Wi-Fi or Ethernet is connected. Disconnect Wi-Fi/Ethernet on your laptop to activate the USB proxy.
+
 ## exec on your labtop
 
 > download binary file before exec below command
-> if your os is window, right click and 'exec with admin profile'
+
+### linux
 
 ``` bash
-chmod +x ./usb-proxy-*
-sudo ./usb-proxy-*
+sudo apt install -y libimobiledevice-utils usbmuxd
+
+chmod -X ./usb-proxy-linux
+sudo ./usb-proxy-linux
 ```
+
+### mac
+
+``` bash
+brew install libimobiledevice
+
+xattr -cr ./usb-proxy-darwin-arm64
+chmod +x ./usb-proxy-darwin-arm64
+sudo ./usb-proxy-darwin-arm64
+```
+
+### window
+
+```
+1. Install your phone's USB driver (for Android) or Apple Devices/iTunes with `iproxy.exe` in the same folder (for iOS).
+2. Right-click `usb-proxy-windows-amd64.exe` and select **Run as administrator**.
+```
+
+---
 
 ## exec on your mobile
 
-### on ios
-
-ios device required to use 'singbox' for local proxy service
+### iOS
+1. Install **sing-box** (`sing-box MT` / `sing-box VT`) from the App Store.
+2. Go to **Profiles → New Profile → Local** and paste the JSON below:
 
 > singbox profile setting json
 ``` json
@@ -62,8 +86,12 @@ ios device required to use 'singbox' for local proxy service
 }
 ```
 
-### on android
+3. Enable the profile on the **Dashboard** tab and turn on **Always On** in **Settings**.
+4. Connect via USB and tap **Trust This Computer** if prompted.
 
-android device required usb debug option on your setting
+### Android
+1. Enable **USB debugging** in **Settings → Developer options**.
+2. Connect via USB and approve the **Allow USB debugging** prompt.
+3. The client automatically installs and starts the background relay app (`USB Relay`).
 
-when you active usb debug option, other setting exec on client automatly
+---
