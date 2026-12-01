@@ -15,6 +15,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+	"crypto/sha256"
+	"encoding/hex"
 )
 
 const (
@@ -239,12 +241,34 @@ func setupAndroidRelay(adb, localPayload string) {
 func setupAndroidAPK(adb, localAPK string) {
 	_ = runADB(3*time.Second, adb, "shell", "pkill", "-x", "relay-server")
 
-	if err := runADB(3*time.Second, adb, "shell", "pm", "path", relayPkgName); err != nil {
-		slog.Info("USB Relay APK 설치 중", "component", "ADB", "pkg", relayPkgName)
+	apkBytes, err := os.ReadFile(localAPK)
+	if err != nil {
+		slog.Error("로컬 APK 읽기 실패", "component", "ADB", "err", err)
+		return
+	}
+	sum := sha256.Sum256(apkBytes)
+	wantHash := hex.EncodeToString(sum[:])
+
+	installed := runADB(3*time.Second, adb, "shell", "pm", "path", relayPkgName) == nil
+	needInstall := !installed
+
+	if installed {
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		out, err := adbCmdContext(ctx, adb, "shell", "cat", "/data/local/tmp/usb-relay.sha256").Output()
+		cancel()
+		if err != nil || strings.TrimSpace(string(out)) != wantHash {
+			needInstall = true
+		}
+	}
+
+	if needInstall {
+		slog.Info("USB Relay APK 설치/업데이트 중", "component", "ADB", "pkg", relayPkgName)
+		_ = runADB(3*time.Second, adb, "shell", "am", "force-stop", relayPkgName)
 		if err := runADB(25*time.Second, adb, "install", "-r", "-g", localAPK); err != nil {
 			slog.Error("APK 설치 실패", "component", "ADB", "err", err)
 			return
 		}
+		_ = runADB(3*time.Second, adb, "shell", "sh", "-c", fmt.Sprintf("echo %s > /data/local/tmp/usb-relay.sha256", wantHash))
 	}
 
 	_ = runADB(3*time.Second, adb, "shell", "cmd", "deviceidle", "whitelist", "+"+relayPkgName)
