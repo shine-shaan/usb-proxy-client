@@ -1,0 +1,55 @@
+1<?xml version="1.0" encoding="utf-8"?>
+2<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+3    package="com.example.usbrelay"
+4    android:versionCode="1"
+5    android:versionName="1.0" >
+6
+7    <uses-sdk
+8        android:minSdkVersion="26"
+9        android:targetSdkVersion="35" />
+10
+11    <uses-permission android:name="android.permission.INTERNET" />
+11-->/home/shaan/Desktop/workspace/usb-proxy-client/android-wrapper/app/src/main/AndroidManifest.xml:4:5-67
+11-->/home/shaan/Desktop/workspace/usb-proxy-client/android-wrapper/app/src/main/AndroidManifest.xml:4:22-64
+12    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+12-->/home/shaan/Desktop/workspace/usb-proxy-client/android-wrapper/app/src/main/AndroidManifest.xml:5:5-77
+12-->/home/shaan/Desktop/workspace/usb-proxy-client/android-wrapper/app/src/main/AndroidManifest.xml:5:22-74
+13    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+13-->/home/shaan/Desktop/workspace/usb-proxy-client/android-wrapper/app/src/main/AndroidManifest.xml:6:5-89
+13-->/home/shaan/Desktop/workspace/usb-proxy-client/android-wrapper/app/src/main/AndroidManifest.xml:6:22-86
+14    <uses-permission android:name="android.permission.WAKE_LOCK" />
+14-->/home/shaan/Desktop/workspace/usb-proxy-client/android-wrapper/app/src/main/AndroidManifest.xml:7:5-68
+14-->/home/shaan/Desktop/workspace/usb-proxy-client/android-wrapper/app/src/main/AndroidManifest.xml:7:22-65
+15    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+15-->/home/shaan/Desktop/workspace/usb-proxy-client/android-wrapper/app/src/main/AndroidManifest.xml:8:5-77
+15-->/home/shaan/Desktop/workspace/usb-proxy-client/android-wrapper/app/src/main/AndroidManifest.xml:8:22-74
+16
+17    <application
+17-->/home/shaan/Desktop/workspace/usb-proxy-client/android-wrapper/app/src/main/AndroidManifest.xml:10:5-24:19
+18        android:allowBackup="false"
+18-->/home/shaan/Desktop/workspace/usb-proxy-client/android-wrapper/app/src/main/AndroidManifest.xml:13:9-36
+19        android:debuggable="true"
+20        android:extractNativeLibs="true"
+20-->/home/shaan/Desktop/workspace/usb-proxy-client/android-wrapper/app/src/main/AndroidManifest.xml:12:9-41
+21        android:label="USB Relay" >
+21-->/home/shaan/Desktop/workspace/usb-proxy-client/android-wrapper/app/src/main/AndroidManifest.xml:11:9-34
+22        <service
+22-->/home/shaan/Desktop/workspace/usb-proxy-client/android-wrapper/app/src/main/AndroidManifest.xml:15:9-23:19
+23            android:name="com.example.usbrelay.RelayService"
+23-->/home/shaan/Desktop/workspace/usb-proxy-client/android-wrapper/app/src/main/AndroidManifest.xml:16:13-41
+24            android:enabled="true"
+24-->/home/shaan/Desktop/workspace/usb-proxy-client/android-wrapper/app/src/main/AndroidManifest.xml:17:13-35
+25            android:exported="true"
+25-->/home/shaan/Desktop/workspace/usb-proxy-client/android-wrapper/app/src/main/AndroidManifest.xml:18:13-36
+26            android:foregroundServiceType="specialUse" >
+26-->/home/shaan/Desktop/workspace/usb-proxy-client/android-wrapper/app/src/main/AndroidManifest.xml:19:13-55
+27            <property
+27-->/home/shaan/Desktop/workspace/usb-proxy-client/android-wrapper/app/src/main/AndroidManifest.xml:20:13-22:51
+28                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+28-->/home/shaan/Desktop/workspace/usb-proxy-client/android-wrapper/app/src/main/AndroidManifest.xml:21:17-76
+29                android:value="usb_local_relay" />
+29-->/home/shaan/Desktop/workspace/usb-proxy-client/android-wrapper/app/src/main/AndroidManifest.xml:22:17-48
+30        </service>
+31    </application>
+32
+33</manifest>

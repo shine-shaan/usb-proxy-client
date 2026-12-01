@@ -7,11 +7,12 @@ import (
 	_ "embed"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 )
 
-//go:embed assets/relay-server
-var relayServerBin []byte
+//go:embed assets/usb-relay.apk
+var relayPayload []byte
 
 //go:embed assets/darwin/adb
 var adbBin []byte
@@ -33,13 +34,13 @@ func extractBinaries() (*EmbeddedBins, error) {
 
 	bins := &EmbeddedBins{
 		ADB:         filepath.Join(dir, "adb"),
-		RelayServer: filepath.Join(dir, "relay-server"),
+		RelayServer: filepath.Join(dir, "usb-relay.apk"),
 		Tun2Socks:   filepath.Join(dir, "tun2socks"),
 	}
 
 	files := map[string][]byte{
 		bins.ADB:         adbBin,
-		bins.RelayServer: relayServerBin,
+		bins.RelayServer: relayPayload,
 		bins.Tun2Socks:   tun2socksBin,
 	}
 
@@ -54,8 +55,13 @@ func extractBinaries() (*EmbeddedBins, error) {
 
 func writeIfChanged(path string, data []byte) error {
 	if existing, err := os.ReadFile(path); err == nil && bytes.Equal(existing, data) {
+		_ = exec.Command("/usr/bin/xattr", "-c", path).Run()
 		return os.Chmod(path, 0755)
 	}
 	_ = os.Remove(path)
-	return os.WriteFile(path, data, 0755)
+	if err := os.WriteFile(path, data, 0755); err != nil {
+		return err
+	}
+	_ = exec.Command("/usr/bin/xattr", "-c", path).Run()
+	return nil
 }

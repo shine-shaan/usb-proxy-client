@@ -5,6 +5,7 @@ package main
 import (
 	"fmt"
 	"log/slog"
+	"net"
 	"os"
 	"os/exec"
 	"strings"
@@ -35,12 +36,43 @@ func hasDirectNetwork() bool {
 			continue
 		}
 		for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
-			if line == "" {
+			dev := extractLinuxRouteDev(line)
+			if dev == "" || dev == tunDev || isVirtualLinuxInterface(dev) {
 				continue
 			}
-			if !strings.Contains(line, "dev "+tunDev) {
-				return true
-			}
+			return true
+		}
+	}
+	return false
+}
+
+func extractLinuxRouteDev(line string) string {
+	fields := strings.Fields(line)
+	for i := 0; i < len(fields)-1; i++ {
+		if fields[i] == "dev" {
+			return fields[i+1]
+		}
+	}
+	return ""
+}
+
+func isVirtualLinuxInterface(dev string) bool {
+	lower := strings.ToLower(dev)
+	prefixes := []string{
+		"tun", "tap", "wg", "tailscale", "ts",
+		"ppp", "cscotun", "vpn", "zt", "utun",
+		"warp", "proton", "mullvad", "nordlynx",
+		"lo", "dummy", "docker", "veth", "virbr", "br-",
+	}
+	for _, p := range prefixes {
+		if strings.HasPrefix(lower, p) {
+			return true
+		}
+	}
+
+	if iface, err := net.InterfaceByName(dev); err == nil {
+		if iface.Flags&net.FlagLoopback != 0 || iface.Flags&net.FlagPointToPoint != 0 {
+			return true
 		}
 	}
 	return false
@@ -59,7 +91,7 @@ func (t *TunManager) Start(proxyAddr string) error {
 	cmd := exec.Command(t.binPath,
 		"--device", tunDev,
 		"--proxy", "relay://"+proxyAddr,
-		"--loglevel", "error",
+		"--loglevel", "warn",
 	)
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
@@ -91,6 +123,7 @@ func (t *TunManager) Start(proxyAddr string) error {
 	}
 
 	setupCmds := [][]string{
+		{"ip", "link", "set", "dev", tunDev, "mtu", "1400"},
 		{"ip", "addr", "replace", "198.18.0.1/15", "dev", tunDev},
 		{"ip", "link", "set", "dev", tunDev, "up"},
 		{"ip", "route", "replace", "default", "dev", tunDev, "metric", "2000"},

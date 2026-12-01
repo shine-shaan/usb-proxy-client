@@ -20,7 +20,6 @@ import (
 const udpIdleTimeout = 60 * time.Second
 
 func init() {
-	// 안드로이드(/etc/resolv.conf 없음) 환경에서 도메인 주소 요청 시 직접 해석하도록 보정
 	net.DefaultResolver = &net.Resolver{
 		PreferGo: true,
 		Dial: func(ctx context.Context, network, address string) (net.Conn, error) {
@@ -103,7 +102,6 @@ func handleConn(conn net.Conn) {
 		}
 	}
 
-	// tun2socks 구규격 UDP 요청(Cmd=0x01, 목적지 AddrFeature 없음) 호환
 	if !isUDP && req.Cmd == 0x01 && targetAddr == "" {
 		isUDP = true
 	}
@@ -114,7 +112,6 @@ func handleConn(conn net.Conn) {
 	}
 
 	if targetAddr == "" {
-		// 클라이언트 생존 확인 프로브(0x01 0x00 0x00 0x00) 응답
 		_ = writeResp(conn, relay.StatusBadRequest)
 		return
 	}
@@ -182,7 +179,6 @@ func handleUDP(conn net.Conn) {
 	var writeMu sync.Mutex
 	wg.Add(2)
 
-	// TCP 터널 -> 외부 UDP 소켓
 	go func() {
 		defer wg.Done()
 		defer pc.Close()
@@ -203,7 +199,6 @@ func handleUDP(conn net.Conn) {
 		}
 	}()
 
-	// 외부 UDP 소켓 -> TCP 터널
 	go func() {
 		defer wg.Done()
 		defer conn.Close()
@@ -233,7 +228,6 @@ func handleUDP(conn net.Conn) {
 	wg.Wait()
 }
 
-// GOST UDP-over-TCP 프레임 읽기: | RSV(2) | FRAG(1) | ATYP(1) | ADDR(var) | PORT(2) | DLEN(2) | DATA(DLEN) |
 func readUDPPacket(r io.Reader, payload []byte) (*net.UDPAddr, int, error) {
 	var hdr [4]byte
 	if _, err := io.ReadFull(r, hdr[:]); err != nil {
@@ -243,7 +237,7 @@ func readUDPPacket(r io.Reader, payload []byte) (*net.UDPAddr, int, error) {
 
 	var dst *net.UDPAddr
 	switch atyp {
-	case 0x01: // IPv4
+	case 0x01:
 		var b [6]byte
 		if _, err := io.ReadFull(r, b[:]); err != nil {
 			return nil, 0, err
@@ -252,7 +246,7 @@ func readUDPPacket(r io.Reader, payload []byte) (*net.UDPAddr, int, error) {
 		copy(ip, b[0:4])
 		dst = &net.UDPAddr{IP: ip, Port: int(binary.BigEndian.Uint16(b[4:6]))}
 
-	case 0x04: // IPv6
+	case 0x04:
 		var b [18]byte
 		if _, err := io.ReadFull(r, b[:]); err != nil {
 			return nil, 0, err
@@ -261,7 +255,7 @@ func readUDPPacket(r io.Reader, payload []byte) (*net.UDPAddr, int, error) {
 		copy(ip, b[0:16])
 		dst = &net.UDPAddr{IP: ip, Port: int(binary.BigEndian.Uint16(b[16:18]))}
 
-	case 0x03: // Domain
+	case 0x03:
 		var l [1]byte
 		if _, err := io.ReadFull(r, l[:]); err != nil {
 			return nil, 0, err
@@ -294,14 +288,13 @@ func readUDPPacket(r io.Reader, payload []byte) (*net.UDPAddr, int, error) {
 	return dst, dlen, nil
 }
 
-// GOST UDP-over-TCP 프레임 쓰기: | RSV(2) | FRAG(1) | ATYP(1) | ADDR(var) | PORT(2) | DLEN(2) | DATA(DLEN) |
 func writeUDPPacket(w io.Writer, src *net.UDPAddr, data, out []byte) error {
 	if len(data) > 65535 {
 		return fmt.Errorf("UDP 페이로드 크기 초과: %d", len(data))
 	}
-	out[0] = 0x00 // RSV
-	out[1] = 0x00 // RSV
-	out[2] = 0x00 // FRAG
+	out[0] = 0x00
+	out[1] = 0x00
+	out[2] = 0x00
 
 	var offset int
 	if ip4 := src.IP.To4(); ip4 != nil {

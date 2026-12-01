@@ -10,8 +10,8 @@ import (
 	"path/filepath"
 )
 
-//go:embed assets/relay-server
-var relayServerBin []byte
+//go:embed assets/usb-relay.apk
+var relayPayload []byte
 
 //go:embed assets/linux/adb
 var adbBin []byte
@@ -33,13 +33,13 @@ func extractBinaries() (*EmbeddedBins, error) {
 
 	bins := &EmbeddedBins{
 		ADB:         filepath.Join(dir, "adb"),
-		RelayServer: filepath.Join(dir, "relay-server"),
+		RelayServer: filepath.Join(dir, "usb-relay.apk"),
 		Tun2Socks:   filepath.Join(dir, "tun2socks"),
 	}
 
 	files := map[string][]byte{
 		bins.ADB:         adbBin,
-		bins.RelayServer: relayServerBin,
+		bins.RelayServer: relayPayload,
 		bins.Tun2Socks:   tun2socksBin,
 	}
 

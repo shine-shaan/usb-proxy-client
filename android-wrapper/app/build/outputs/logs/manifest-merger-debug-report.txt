@@ -1,0 +1,66 @@
+-- Merging decision tree log ---
+manifest
+ADDED from /home/shaan/Desktop/workspace/usb-proxy-client/android-wrapper/app/src/main/AndroidManifest.xml:2:1-25:12
+INJECTED from /home/shaan/Desktop/workspace/usb-proxy-client/android-wrapper/app/src/main/AndroidManifest.xml:2:1-25:12
+INJECTED from /home/shaan/Desktop/workspace/usb-proxy-client/android-wrapper/app/src/main/AndroidManifest.xml:2:1-25:12
+INJECTED from /home/shaan/Desktop/workspace/usb-proxy-client/android-wrapper/app/src/main/AndroidManifest.xml:2:1-25:12
+	package
+		INJECTED from /home/shaan/Desktop/workspace/usb-proxy-client/android-wrapper/app/src/main/AndroidManifest.xml
+	android:versionName
+		INJECTED from /home/shaan/Desktop/workspace/usb-proxy-client/android-wrapper/app/src/main/AndroidManifest.xml
+	android:versionCode
+		INJECTED from /home/shaan/Desktop/workspace/usb-proxy-client/android-wrapper/app/src/main/AndroidManifest.xml
+	xmlns:android
+		ADDED from /home/shaan/Desktop/workspace/usb-proxy-client/android-wrapper/app/src/main/AndroidManifest.xml:2:11-69
+uses-permission#android.permission.INTERNET
+ADDED from /home/shaan/Desktop/workspace/usb-proxy-client/android-wrapper/app/src/main/AndroidManifest.xml:4:5-67
+	android:name
+		ADDED from /home/shaan/Desktop/workspace/usb-proxy-client/android-wrapper/app/src/main/AndroidManifest.xml:4:22-64
+uses-permission#android.permission.FOREGROUND_SERVICE
+ADDED from /home/shaan/Desktop/workspace/usb-proxy-client/android-wrapper/app/src/main/AndroidManifest.xml:5:5-77
+	android:name
+		ADDED from /home/shaan/Desktop/workspace/usb-proxy-client/android-wrapper/app/src/main/AndroidManifest.xml:5:22-74
+uses-permission#android.permission.FOREGROUND_SERVICE_SPECIAL_USE
+ADDED from /home/shaan/Desktop/workspace/usb-proxy-client/android-wrapper/app/src/main/AndroidManifest.xml:6:5-89
+	android:name
+		ADDED from /home/shaan/Desktop/workspace/usb-proxy-client/android-wrapper/app/src/main/AndroidManifest.xml:6:22-86
+uses-permission#android.permission.WAKE_LOCK
+ADDED from /home/shaan/Desktop/workspace/usb-proxy-client/android-wrapper/app/src/main/AndroidManifest.xml:7:5-68
+	android:name
+		ADDED from /home/shaan/Desktop/workspace/usb-proxy-client/android-wrapper/app/src/main/AndroidManifest.xml:7:22-65
+uses-permission#android.permission.POST_NOTIFICATIONS
+ADDED from /home/shaan/Desktop/workspace/usb-proxy-client/android-wrapper/app/src/main/AndroidManifest.xml:8:5-77
+	android:name
+		ADDED from /home/shaan/Desktop/workspace/usb-proxy-client/android-wrapper/app/src/main/AndroidManifest.xml:8:22-74
+application
+ADDED from /home/shaan/Desktop/workspace/usb-proxy-client/android-wrapper/app/src/main/AndroidManifest.xml:10:5-24:19
+	android:extractNativeLibs
+		ADDED from /home/shaan/Desktop/workspace/usb-proxy-client/android-wrapper/app/src/main/AndroidManifest.xml:12:9-41
+	android:label
+		ADDED from /home/shaan/Desktop/workspace/usb-proxy-client/android-wrapper/app/src/main/AndroidManifest.xml:11:9-34
+	android:allowBackup
+		ADDED from /home/shaan/Desktop/workspace/usb-proxy-client/android-wrapper/app/src/main/AndroidManifest.xml:13:9-36
+service#com.example.usbrelay.RelayService
+ADDED from /home/shaan/Desktop/workspace/usb-proxy-client/android-wrapper/app/src/main/AndroidManifest.xml:15:9-23:19
+	android:enabled
+		ADDED from /home/shaan/Desktop/workspace/usb-proxy-client/android-wrapper/app/src/main/AndroidManifest.xml:17:13-35
+	android:exported
+		ADDED from /home/shaan/Desktop/workspace/usb-proxy-client/android-wrapper/app/src/main/AndroidManifest.xml:18:13-36
+	android:foregroundServiceType
+		ADDED from /home/shaan/Desktop/workspace/usb-proxy-client/android-wrapper/app/src/main/AndroidManifest.xml:19:13-55
+	android:name
+		ADDED from /home/shaan/Desktop/workspace/usb-proxy-client/android-wrapper/app/src/main/AndroidManifest.xml:16:13-41
+property#android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE
+ADDED from /home/shaan/Desktop/workspace/usb-proxy-client/android-wrapper/app/src/main/AndroidManifest.xml:20:13-22:51
+	android:value
+		ADDED from /home/shaan/Desktop/workspace/usb-proxy-client/android-wrapper/app/src/main/AndroidManifest.xml:22:17-48
+	android:name
+		ADDED from /home/shaan/Desktop/workspace/usb-proxy-client/android-wrapper/app/src/main/AndroidManifest.xml:21:17-76
+uses-sdk
+INJECTED from /home/shaan/Desktop/workspace/usb-proxy-client/android-wrapper/app/src/main/AndroidManifest.xml reason: use-sdk injection requested
+INJECTED from /home/shaan/Desktop/workspace/usb-proxy-client/android-wrapper/app/src/main/AndroidManifest.xml
+INJECTED from /home/shaan/Desktop/workspace/usb-proxy-client/android-wrapper/app/src/main/AndroidManifest.xml
+	android:targetSdkVersion
+		INJECTED from /home/shaan/Desktop/workspace/usb-proxy-client/android-wrapper/app/src/main/AndroidManifest.xml
+	android:minSdkVersion
+		INJECTED from /home/shaan/Desktop/workspace/usb-proxy-client/android-wrapper/app/src/main/AndroidManifest.xml

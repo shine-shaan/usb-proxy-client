@@ -48,12 +48,15 @@ func hasDirectNetwork() bool {
 }
 
 func isVirtualInterface(netif string) bool {
+	lower := strings.ToLower(netif)
 	prefixes := []string{
-		"utun", "lo", "awdl", "llw", "anpi",
+		"utun", "ppp", "ipsec", "tun", "tap",
+		"tailscale", "wg", "zt", "feth",
+		"lo", "awdl", "llw", "anpi",
 		"ap", "gif", "stf", "bridge", "vmenet",
 	}
 	for _, p := range prefixes {
-		if strings.HasPrefix(netif, p) {
+		if strings.HasPrefix(lower, p) {
 			return true
 		}
 	}
@@ -106,7 +109,7 @@ func (t *TunManager) Start(proxyAddr string) error {
 	_ = exec.Command("route", "-n", "delete", "-net", "198.18.0.0/15", "-interface", tunDev).Run()
 
 	setupCmds := [][]string{
-		{"ifconfig", tunDev, "inet", "198.18.0.1", "198.18.0.2", "netmask", "255.254.0.0", "up"},
+		{"ifconfig", tunDev, "inet", "198.18.0.1", "198.18.0.2", "netmask", "255.254.0.0", "mtu", "1400", "up"},
 		{"route", "-n", "add", "-net", "198.18.0.0/15", "-interface", tunDev},
 		{"route", "-n", "add", "default", "-interface", tunDev},
 	}
@@ -178,10 +181,11 @@ func runScutil(script string) (string, error) {
 }
 
 func setMacDNS() error {
+	// PrimaryRank Default를 사용해 Tailscale MagicDNS(*.ts.net) 등 분할 DNS VPN과 공존
 	serviceScript := strings.Join([]string{
 		"open",
 		"d.init",
-		"d.add PrimaryRank First",
+		"d.add PrimaryRank Default",
 		"set State:/Network/Service/usb-proxy",
 		"d.init",
 		"d.add InterfaceName " + tunDev,
