@@ -5,7 +5,19 @@ this client is for usb tethering required device user
 
 you may use mobile data with this client
 
-## on ios
+## exec on your labtop
+
+> download binary file before exec below command
+> if your os is window, right click and 'exec with admin profile'
+
+``` bash
+chmod +x ./usb-proxy-*
+sudo ./usb-proxy-*
+```
+
+## exec on your mobile
+
+### on ios
 
 ios device required to use 'singbox' for local proxy service
 
@@ -50,7 +62,7 @@ ios device required to use 'singbox' for local proxy service
 }
 ```
 
-## on android
+### on android
 
 android device required usb debug option on your setting
 
