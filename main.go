@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"io"
 	"log/slog"
@@ -15,8 +17,6 @@ import (
 	"strings"
 	"syscall"
 	"time"
-	"crypto/sha256"
-	"encoding/hex"
 )
 
 const (
@@ -53,45 +53,77 @@ func main() {
 	ensureADBServer(bins.ADB)
 
 	tun := newTunManager(bins.Tun2Socks)
+	iosMgr := newIOSManager("127.0.0.1:" + localPort)
 
 	sigCh := make(chan os.Signal, 1)
 	signal.Notify(sigCh, os.Interrupt, syscall.SIGTERM)
 	go func() {
 		sig := <-sigCh
-		slog.Info("종료 요청 감지: 가상 랜카드 및 라우팅 정리 중", "signal", sig.String())
+		slog.Info("종료 요청 감지: 가상 랜카드 및 USB 터널 정리 중", "signal", sig.String())
 		tun.Stop()
+		iosMgr.Stop()
+		_ = runADB(2*time.Second, bins.ADB, "forward", "--remove", "tcp:"+localPort)
 		os.Exit(0)
 	}()
 
-	slog.Info("USB Relay 클라이언트 감시 시작", "component", "INIT", "addr", "127.0.0.1:"+localPort)
+	slog.Info("USB Relay 통합 클라이언트 감시 시작 (Android + iOS 자동 감지)",
+		"component", "INIT",
+		"addr", "127.0.0.1:"+localPort,
+	)
 
 	lastADBState := ""
+	lastIOSState := ""
 	lastNetState := ""
+	activeMode := "" // "", "android", "ios"
+	iosWarnedNotReady := false
 
 	for {
-		// 1. 직접 네트워크 유무와 관계없이 USB 기기 상태 감시
+		// 1. Android 및 iOS 기기 연결 상태 감시
 		adbState := getAndroidState(bins.ADB)
 		if adbState != lastADBState {
 			switch adbState {
-			case "none":
-				slog.Warn("연결된 기기 없음 (USB 데이터 케이블 및 드라이버/접근 권한 확인)", "component", "ADB")
 			case "unauthorized":
-				slog.Warn("기기 감지됨(미인증): 스마트폰 화면에서 'USB 디버깅 허용'을 승인하세요", "component", "ADB")
+				slog.Warn("안드로이드 기기 감지됨(미인증): 화면에서 'USB 디버깅 허용'을 승인하세요", "component", "ADB")
 			case "offline":
-				slog.Warn("기기 오프라인 상태: USB 케이블을 다시 연결하세요", "component", "ADB")
+				slog.Warn("안드로이드 기기 오프라인: USB 케이블을 다시 연결하세요", "component", "ADB")
 			case "device":
 				slog.Info("안드로이드 기기 정상 인식됨", "component", "ADB", "state", "device")
+			case "none":
+				if lastADBState != "" {
+					slog.Info("안드로이드 기기 연결 해제됨", "component", "ADB")
+				}
 			}
 			lastADBState = adbState
 		}
 
-		// 2. 실제 물리 네트워크(Wi-Fi/이더넷) 연결 시 가상 랜카드 비활성 대기 (VPN 경로는 제외)
+		iosState := iosMgr.DetectState()
+		if iosState != lastIOSState {
+			switch iosState {
+			case "device":
+				slog.Info("아이폰 기기 정상 인식됨", "component", "IOS", "state", "device")
+			case "none":
+				if lastIOSState == "device" {
+					slog.Info("아이폰 기기 연결 해제됨", "component", "IOS")
+				}
+			}
+			lastIOSState = iosState
+		}
+
+		// 2. 직접 네트워크(Wi-Fi/이더넷) 연결 시 가상 랜카드 및 터널 대기 모드 전환
 		if hasDirectNetwork() {
 			if lastNetState != "direct" {
 				slog.Info("직접 네트워크(Wi-Fi/이더넷) 감지됨 -> USB 프록시 대기 모드", "component", "NET")
 				lastNetState = "direct"
 			}
 			tun.Stop()
+			if activeMode == "ios" {
+				iosMgr.Stop()
+				activeMode = ""
+			} else if activeMode == "android" {
+				_ = runADB(2*time.Second, bins.ADB, "forward", "--remove", "tcp:"+localPort)
+				activeMode = ""
+			}
+			iosWarnedNotReady = false
 			time.Sleep(2 * time.Second)
 			continue
 		}
@@ -101,21 +133,60 @@ func main() {
 			lastNetState = "offline"
 		}
 
-		// 3. 오프라인 상태에서 Relay 터널 배포 및 복구
-		if !isRelayAlive("127.0.0.1:" + localPort) {
+		// 3. 현재 활성 기기가 분리되었는지 점검
+		if activeMode == "android" && adbState != "device" {
+			slog.Info("활성 안드로이드 연결 종료 -> 터널 정리", "component", "ADB")
+			tun.Stop()
+			_ = runADB(2*time.Second, bins.ADB, "forward", "--remove", "tcp:"+localPort)
+			activeMode = ""
+		}
+		if activeMode == "ios" && iosState != "device" {
+			slog.Info("활성 아이폰 연결 종료 -> 터널 정리", "component", "IOS")
+			tun.Stop()
+			iosMgr.Stop()
+			activeMode = ""
+			iosWarnedNotReady = false
+		}
+
+		// 4. 연결된 기기에 따라 활성 모드 자동 선택 (포트 1080 충돌 방지를 위해 반대쪽 정리)
+		if activeMode == "" {
 			if adbState == "device" {
-				slog.Info("안드로이드 Relay 배포 및 포트 포워딩 설정 중", "component", "ADB")
-				setupAndroidRelay(bins.ADB, bins.RelayServer)
+				iosMgr.Stop()
+				activeMode = "android"
+				slog.Info("USB 프록시 모드 선택됨", "component", "INIT", "mode", "android")
+			} else if iosState == "device" {
+				_ = runADB(2*time.Second, bins.ADB, "forward", "--remove", "tcp:"+localPort)
+				activeMode = "ios"
+				iosWarnedNotReady = false
+				slog.Info("USB 프록시 모드 선택됨", "component", "INIT", "mode", "ios")
 			}
 		}
 
-		// 4. Relay 응답 확인 후 가상 랜카드 활성화
-		if isRelayAlive("127.0.0.1:" + localPort) {
+		// 5. 선택된 모드에 맞는 USB 터널 준비
+		switch activeMode {
+		case "android":
+			if !isRelayAlive("127.0.0.1:" + localPort) {
+				slog.Info("안드로이드 Relay 배포 및 포트 포워딩 설정 중", "component", "ADB")
+				setupAndroidRelay(bins.ADB, bins.RelayServer)
+			}
+		case "ios":
+			if err := iosMgr.Start(); err != nil {
+				slog.Error("iOS 브릿지 시작 오류", "component", "IOS", "err", err)
+			}
+		}
+
+		// 6. 로컬 Relay 포트 응답 확인 후 가상 랜카드 활성화
+		if activeMode != "" && isRelayAlive("127.0.0.1:"+localPort) {
+			iosWarnedNotReady = false
 			if err := tun.Start("127.0.0.1:" + localPort); err != nil {
 				slog.Error("가상 랜카드 시작 오류", "component", "TUN", "err", err)
 			}
 		} else {
 			tun.Stop()
+			if activeMode == "ios" && !iosWarnedNotReady {
+				slog.Warn("아이폰은 연결되었으나 sing-box MT(VLESS 1080) 응답이 없습니다 (앱 연결 및 Always On 확인)", "component", "IOS")
+				iosWarnedNotReady = true
+			}
 		}
 
 		time.Sleep(2 * time.Second)
@@ -135,7 +206,7 @@ func isAdmin() bool {
 
 func adbCmdContext(ctx context.Context, adbPath string, args ...string) *exec.Cmd {
 	cmd := exec.CommandContext(ctx, adbPath, args...)
-	cmd.Dir = filepath.Dir(adbPath) // Windows에서 AdbWinApi.dll 등 동반 DLL 탐색 보장
+	cmd.Dir = filepath.Dir(adbPath)
 	cmd.Stdin = nil
 	cmd.WaitDelay = 1 * time.Second
 
@@ -302,7 +373,8 @@ func isRelayAlive(addr string) bool {
 	}
 	defer conn.Close()
 
-	_ = conn.SetDeadline(time.Now().Add(800 * time.Millisecond))
+	// iOS 브릿지의 업스트림 프로브(최대 700ms)까지 고려해 1.5초 여유 지정
+	_ = conn.SetDeadline(time.Now().Add(1500 * time.Millisecond))
 	if _, err := conn.Write([]byte{0x01, 0x00, 0x00, 0x00}); err != nil {
 		return false
 	}
