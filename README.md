@@ -27,6 +27,7 @@ you may use mobile data with this client
 ### linux
 
 ``` bash
+## (libimobiledevice-tuils, usbmuxd) package required only ios mobile, if your mobile is android, just exec binary
 sudo apt install -y libimobiledevice-utils usbmuxd
 
 chmod -X ./usb-proxy-linux
@@ -36,6 +37,7 @@ sudo ./usb-proxy-linux
 ### mac
 
 ``` bash
+## (libimobiledevice-tuils) package required only ios mobile, if your mobile is android, just exec binary
 brew install libimobiledevice
 
 xattr -cr ./usb-proxy-darwin-arm64
@@ -46,6 +48,7 @@ sudo ./usb-proxy-darwin-arm64
 ### window
 
 ```
+## (iproxy.exe) package required only ios mobile, if your mobile is android, just exec binary
 1. Install your phone's USB driver (for Android) or Apple Devices/iTunes with `iproxy.exe` in the same folder (for iOS).
 2. Right-click `usb-proxy-windows-amd64.exe` and select **Run as administrator**.
 ```
