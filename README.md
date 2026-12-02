@@ -7,6 +7,11 @@ you may use mobile data with this client
 
 > **Note:** The client automatically stays in standby mode while Wi-Fi or Ethernet is connected. Disconnect Wi-Fi/Ethernet on your laptop to activate the USB proxy.
 
+> this project started from... galaxy oneUI 9.0 error about usb tethering detection fail...
+> first motive : android usb mode auto set on labtop
+> second motive : auto connect tethering only usb plugin action
+> now : usb proxing with plugin action
+
 
 ## tested environment
 
