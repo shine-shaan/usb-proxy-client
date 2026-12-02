@@ -111,3 +111,29 @@ sudo ./usb-proxy-darwin-arm64
 3. The client automatically installs and starts the background relay app (`USB Relay`).
 
 ---
+
+## register systemd for auto start
+
+### linux
+> enable systemd service with example file [./systemd-service-example]
+> service file path will be [/etc/systemd/system/usb-proxy-client.service]
+> binary file path will be [/var/lib/usb-proxy-client/usb-proxy-linux-amd64]
+
+``` bash
+## binary file copy to /var directory
+sudo mkdir -p /var/lib/usb-proxy-client
+sudo cp ./usb-proxy-linux-amd64 /var/lib/usb-proxy-client/usb-proxy-linux-amd64
+
+
+## service file copy to /etc/systemd directory
+sudo cat ./systemd-service-example > /etc/systemd/system/usb-proxy-client.service
+
+## start and enable trigger to proxy service
+sudo systemctl daemon-reload
+sudo systemctl status usb-proxy-client.service
+sudo systemctl enable usb-proxy-client.service
+sudo systemctl start usb-proxy-client.service
+sudo systemctl status usb-proxy-client.service
+```
+
+> after `systemctl enable` command, proxy service auto start with you labtop boot

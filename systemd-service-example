@@ -1,0 +1,13 @@
+[Unit]
+Description=Service for usb proxy client, using mobile data on your device network. auto detect wifi-ethernet disable and usb connect enable, switch to using usb proxy client.
+After=network.target
+
+[Service]
+ExecStart=/var/lib/usb-proxy-client/usb-proxy-linux-amd64
+User=root
+Restart=on-failure
+WorkingDirectory=/var/lib/usb-proxy-client
+Type=simple
+
+[Install]
+WantedBy=multi-user.target
