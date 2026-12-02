@@ -15,7 +15,7 @@ you may use mobile data with this client
   - firefox browser
   - curl command
   - betterbird mail service
-- mac m1 + android
+- macOS 27 golden gate + android
   - firefox browser
   - curl command
   - spotify music service
