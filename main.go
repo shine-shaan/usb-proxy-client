@@ -335,10 +335,17 @@ func setupAndroidAPK(adb, localAPK string) {
 	if needInstall {
 		slog.Info("USB Relay APK 설치/업데이트 중", "component", "ADB", "pkg", relayPkgName)
 		_ = runADB(3*time.Second, adb, "shell", "am", "force-stop", relayPkgName)
+
+		_ = runADB(3*time.Second, adb, "shell", "settings", "put", "global", "verifier_verify_adb_installs", "0")
+		_ = runADB(3*time.Second, adb, "shell", "settings", "put", "secure", "upload_apk_enable", "0")
+		
 		if err := runADB(25*time.Second, adb, "install", "-r", "-g", localAPK); err != nil {
 			slog.Error("APK 설치 실패", "component", "ADB", "err", err)
 			return
 		}
+
+		_ = runADB(3*time.Second, adb, "shell", "settings", "put", "global", "verifier_verify_adb_installs", "1")
+		
 		_ = runADB(3*time.Second, adb, "shell", "sh", "-c", fmt.Sprintf("echo %s > /data/local/tmp/usb-relay.sha256", wantHash))
 	}
 
