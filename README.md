@@ -7,6 +7,19 @@ you may use mobile data with this client
 
 > **Note:** The client automatically stays in standby mode while Wi-Fi or Ethernet is connected. Disconnect Wi-Fi/Ethernet on your laptop to activate the USB proxy.
 
+
+## tested environment
+
+> on 0.1.0 release version
+- ubuntu 26.04 + android
+  - firefox browser
+  - curl command
+  - betterbird mail service
+- mac m1 + android
+  - firefox browser
+  - curl command
+  - spotify music service
+
 ## exec on your labtop
 
 > download binary file before exec below command
