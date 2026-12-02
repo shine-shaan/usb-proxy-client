@@ -30,7 +30,7 @@ you may use mobile data with this client
 ## (libimobiledevice-tuils, usbmuxd) package required only ios mobile, if your mobile is android, just exec binary
 sudo apt install -y libimobiledevice-utils usbmuxd
 
-chmod -X ./usb-proxy-linux
+chmod +x ./usb-proxy-linux
 sudo ./usb-proxy-linux
 ```
 
