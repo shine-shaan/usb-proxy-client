@@ -151,3 +151,41 @@ sudo systemctl status usb-proxy-client.service
 ```
 
 > after `systemctl enable` command, proxy service auto start with you labtop boot
+
+
+## build yourself
+
+_build environment based on linux_
+
+### build android embedding binary
+
+> android wrapper for relay-server
+
+```
+  CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o android-wrapper/app/src/main/jniLibs/arm64-v8a/librelay.so ./cmd/relay-server
+```
+
+### build android APK
+
+> make android application APK file with relay-server
+
+```
+  if [ ! -x /tmp/gradle-8.10.2/bin/gradle ]; then
+    curl -fsSL https://services.gradle.org/distributions/gradle-8.10.2-bin.zip -o /tmp/gradle.zip;
+    unzip -qo /tmp/gradle.zip -d /tmp;
+  fi
+  
+  cd android-wrapper && ANDROID_HOME="$HOME/android-sdk" /tmp/gradle-8.10.2/bin/gradle :app:assembleDebug --no-daemon;
+  cp android-wrapper/app/build/outputs/apk/debug/app-debug.apk assets/usb-relay.apk
+```
+
+### build laptop proxy client
+
+> your labtop proxy client
+
+> you need only this one binary need to use usb proxy
+
+```
+  go mod tidy
+  CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o usb-proxy-linux-amd64 .
+```
