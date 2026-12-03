@@ -4,15 +4,15 @@ package main
 
 import (
 	"bytes"
-	_ "embed"
+	"embed"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 )
 
-func resolveIproxyBinary(defaultPath string) (string, error) {
-	return defaultPath, nil
-}
+//go:embed assets/linux/libimobiledevice/*
+var linuxIproxyFS embed.FS
 
 //go:embed assets/usb-relay.apk
 var relayPayload []byte
@@ -43,8 +43,8 @@ func extractBinaries() (*EmbeddedBins, error) {
 
 	files := map[string][]byte{
 		bins.ADB:         adbBin,
-		bins.RelayServer: relayPayload,
 		bins.Tun2Socks:   tun2socksBin,
+		bins.RelayServer: relayPayload,
 	}
 
 	for path, data := range files {
@@ -53,12 +53,43 @@ func extractBinaries() (*EmbeddedBins, error) {
 		}
 	}
 
+	entries, err := fs.ReadDir(linuxIproxyFS, "assets/linux/libimobiledevice")
+	if err != nil {
+		return nil, fmt.Errorf("linux libimobiledevice 폴더 읽기 실패: %w", err)
+	}
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue
+		}
+		name := entry.Name()
+		data, err := linuxIproxyFS.ReadFile("assets/linux/libimobiledevice/" + name)
+		if err != nil {
+			return nil, fmt.Errorf("linux iproxy 파일 읽기 실패 (%s): %w", name, err)
+		}
+		if err := writeIfChanged(filepath.Join(dir, name), data); err != nil {
+			return nil, fmt.Errorf("linux iproxy 파일 추출 실패 (%s): %w", name, err)
+		}
+	}
+
 	return bins, nil
+}
+
+func resolveIproxyBinary(defaultPath string) (string, error) {
+	if defaultPath != "" {
+		if info, err := os.Stat(defaultPath); err == nil && !info.IsDir() {
+			return defaultPath, nil
+		}
+	}
+	bins, err := extractBinaries()
+	if err != nil {
+		return defaultPath, err
+	}
+	return filepath.Join(filepath.Dir(bins.ADB), "iproxy"), nil
 }
 
 func writeIfChanged(path string, data []byte) error {
 	if existing, err := os.ReadFile(path); err == nil && bytes.Equal(existing, data) {
-		return os.Chmod(path, 0755)
+		return nil
 	}
 	_ = os.Remove(path)
 	return os.WriteFile(path, data, 0755)

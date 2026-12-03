@@ -57,6 +57,19 @@ func extractBinaries() (*EmbeddedBins, error) {
 	return bins, nil
 }
 
+func resolveIproxyBinary(defaultPath string) (string, error) {
+	if defaultPath != "" {
+		if info, err := os.Stat(defaultPath); err == nil && !info.IsDir() {
+			return defaultPath, nil
+		}
+	}
+	bins, err := extractBinaries()
+	if err != nil {
+		return defaultPath, err
+	}
+	return filepath.Join(filepath.Dir(bins.ADB), "iproxy"), nil
+}
+
 func writeIfChanged(path string, data []byte) error {
 	if existing, err := os.ReadFile(path); err == nil && bytes.Equal(existing, data) {
 		_ = exec.Command("/usr/bin/xattr", "-c", path).Run()

@@ -27,6 +27,11 @@ you may use mobile data with this client
   - firefox browser
   - curl command
   - spotify music service
+- windows 11 + android
+  - firefox
+- windows 11 + ios 26
+  - chrome
+  - tailscale VPN
 
 ## exec on your labtop
 
@@ -35,9 +40,6 @@ you may use mobile data with this client
 ### linux
 
 ``` bash
-## (libimobiledevice-tuils, usbmuxd) package required only ios mobile, if your mobile is android, just exec binary
-sudo apt install -y libimobiledevice-utils usbmuxd
-
 chmod +x ./usb-proxy-linux
 sudo ./usb-proxy-linux
 ```
@@ -56,7 +58,7 @@ sudo ./usb-proxy-darwin-arm64
 ### window
 
 ```
-## Itunes.exe required only ios mobile, if your mobile is android, just exec binary
+## Itunes or Apple device application required only ios mobile, if your mobile is android, just exec binary
 1. Install your phone's USB driver (for Android) or Apple Devices/iTunes in the same folder (for iOS).
 2. Right-click `usb-proxy-windows-amd64.exe` and select **Run as administrator**.
 ```
