@@ -56,8 +56,8 @@ sudo ./usb-proxy-darwin-arm64
 ### window
 
 ```
-## (iproxy.exe) package required only ios mobile, if your mobile is android, just exec binary
-1. Install your phone's USB driver (for Android) or Apple Devices/iTunes with `iproxy.exe` in the same folder (for iOS).
+## Itunes.exe required only ios mobile, if your mobile is android, just exec binary
+1. Install your phone's USB driver (for Android) or Apple Devices/iTunes in the same folder (for iOS).
 2. Right-click `usb-proxy-windows-amd64.exe` and select **Run as administrator**.
 ```
 
