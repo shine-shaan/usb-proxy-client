@@ -1,6 +1,7 @@
 package main
 
 import (
+	_ "embed"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -17,14 +18,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
-)
 
-const (
-	localPort    = "1080"
-	remotePort   = "1080"
-	remotePath   = "/data/local/tmp/relay-server"
-	relayPkgName = "com.example.usbrelay"
-	relaySvcName = "com.example.usbrelay/.RelayService"
+	"github.com/shine-shaan/usb-proxy-client/config"
 )
 
 func main() {
@@ -32,6 +27,8 @@ func main() {
 		Level: slog.LevelInfo,
 	}))
 	slog.SetDefault(logger)
+
+	usbProxyConfig := config.Get()
 
 	if !isAdmin() {
 		if runtime.GOOS == "windows" {
@@ -53,7 +50,7 @@ func main() {
 	ensureADBServer(bins.ADB)
 
 	tun := newTunManager(bins.Tun2Socks)
-	iosMgr := newIOSManager("127.0.0.1:" + localPort)
+	iosMgr := newIOSManager("127.0.0.1:" + usbProxyConfig.LocalPort)
 
 	sigCh := make(chan os.Signal, 1)
 	signal.Notify(sigCh, os.Interrupt, syscall.SIGTERM)
@@ -62,13 +59,13 @@ func main() {
 		slog.Info("종료 요청 감지: 가상 랜카드 및 USB 터널 정리 중", "signal", sig.String())
 		tun.Stop()
 		iosMgr.Stop()
-		_ = runADB(2*time.Second, bins.ADB, "forward", "--remove", "tcp:"+localPort)
+		_ = runADB(2*time.Second, bins.ADB, "forward", "--remove", "tcp:"+ usbProxyConfig.LocalPort)
 		os.Exit(0)
 	}()
 
 	slog.Info("USB Relay 통합 클라이언트 감시 시작 (Android + iOS 자동 감지)",
 		"component", "INIT",
-		"addr", "127.0.0.1:"+localPort,
+		"addr", "127.0.0.1:"+usbProxyConfig.LocalPort,
 	)
 
 	lastADBState := ""
@@ -120,7 +117,7 @@ func main() {
 				iosMgr.Stop()
 				activeMode = ""
 			} else if activeMode == "android" {
-				_ = runADB(2*time.Second, bins.ADB, "forward", "--remove", "tcp:"+localPort)
+				_ = runADB(2*time.Second, bins.ADB, "forward", "--remove", "tcp:"+usbProxyConfig.LocalPort)
 				activeMode = ""
 			}
 			iosWarnedNotReady = false
@@ -137,7 +134,7 @@ func main() {
 		if activeMode == "android" && adbState != "device" {
 			slog.Info("활성 안드로이드 연결 종료 -> 터널 정리", "component", "ADB")
 			tun.Stop()
-			_ = runADB(2*time.Second, bins.ADB, "forward", "--remove", "tcp:"+localPort)
+			_ = runADB(2*time.Second, bins.ADB, "forward", "--remove", "tcp:"+usbProxyConfig.LocalPort)
 			activeMode = ""
 		}
 		if activeMode == "ios" && iosState != "device" {
@@ -148,14 +145,14 @@ func main() {
 			iosWarnedNotReady = false
 		}
 
-		// 4. 연결된 기기에 따라 활성 모드 자동 선택 (포트 1080 충돌 방지를 위해 반대쪽 정리)
+		// 4. 연결된 기기에 따라 활성 모드 자동 선택 (포트 충돌 방지를 위해 반대쪽 정리)
 		if activeMode == "" {
 			if adbState == "device" {
 				iosMgr.Stop()
 				activeMode = "android"
 				slog.Info("USB 프록시 모드 선택됨", "component", "INIT", "mode", "android")
 			} else if iosState == "device" {
-				_ = runADB(2*time.Second, bins.ADB, "forward", "--remove", "tcp:"+localPort)
+				_ = runADB(2*time.Second, bins.ADB, "forward", "--remove", "tcp:"+usbProxyConfig.LocalPort)
 				activeMode = "ios"
 				iosWarnedNotReady = false
 				slog.Info("USB 프록시 모드 선택됨", "component", "INIT", "mode", "ios")
@@ -165,7 +162,7 @@ func main() {
 		// 5. 선택된 모드에 맞는 USB 터널 준비
 		switch activeMode {
 		case "android":
-			if !isRelayAlive("127.0.0.1:" + localPort) {
+			if !isRelayAlive("127.0.0.1:" + usbProxyConfig.LocalPort) {
 				slog.Info("안드로이드 Relay 배포 및 포트 포워딩 설정 중", "component", "ADB")
 				setupAndroidRelay(bins.ADB, bins.RelayServer)
 			}
@@ -176,15 +173,15 @@ func main() {
 		}
 
 		// 6. 로컬 Relay 포트 응답 확인 후 가상 랜카드 활성화
-		if activeMode != "" && isRelayAlive("127.0.0.1:"+localPort) {
+		if activeMode != "" && isRelayAlive("127.0.0.1:"+usbProxyConfig.LocalPort) {
 			iosWarnedNotReady = false
-			if err := tun.Start("127.0.0.1:" + localPort); err != nil {
+			if err := tun.Start("127.0.0.1:" + usbProxyConfig.LocalPort); err != nil {
 				slog.Error("가상 랜카드 시작 오류", "component", "TUN", "err", err)
 			}
 		} else {
 			tun.Stop()
 			if activeMode == "ios" && !iosWarnedNotReady {
-				slog.Warn("아이폰은 연결되었으나 sing-box MT(VLESS 1080) 응답이 없습니다 (앱 연결 및 Always On 확인)", "component", "IOS")
+				slog.Warn("아이폰은 연결되었으나 sing-box MT(VLESS) 응답이 없습니다 (앱 연결 및 Always On 확인)", "component", "IOS", "VLESS port",usbProxyConfig.RemotePort)
 				iosWarnedNotReady = true
 			}
 		}
@@ -288,28 +285,29 @@ func getAndroidState(adb string) string {
 }
 
 func setupAndroidRelay(adb, localPayload string) {
+	usbProxyConfig := config.Get()
 	_ = runADB(3*time.Second, adb, "shell", "pkill", "-x", "microsocks")
 
 	if strings.HasSuffix(strings.ToLower(localPayload), ".apk") {
-		setupAndroidAPK(adb, localPayload)
+		setupAndroidAPK(adb, localPayload, usbProxyConfig.RemotePort, usbProxyConfig.RelayPkgName, usbProxyConfig.RelaySvcName)
 	} else {
-		setupAndroidBinary(adb, localPayload)
+		setupAndroidBinary(adb, localPayload, usbProxyConfig.RemotePort, usbProxyConfig.RemotePath)
 	}
 
-	if err := runADB(4*time.Second, adb, "forward", "tcp:"+localPort, "tcp:"+remotePort); err != nil {
+	if err := runADB(4*time.Second, adb, "forward", "tcp:"+ usbProxyConfig.LocalPort, "tcp:"+ usbProxyConfig.RemotePort); err != nil {
 		slog.Error("adb forward 실패", "component", "ADB", "err", err)
 		return
 	}
 
 	time.Sleep(500 * time.Millisecond)
-	if isRelayAlive("127.0.0.1:" + localPort) {
-		slog.Info("Relay 터널 준비 완료", "component", "ADB", "addr", "127.0.0.1:"+localPort)
+	if isRelayAlive("127.0.0.1:" + usbProxyConfig.LocalPort) {
+		slog.Info("Relay 터널 준비 완료", "component", "ADB", "addr", "127.0.0.1:"+ usbProxyConfig.LocalPort)
 	} else {
-		slog.Warn("포워딩은 열렸으나 relay-server 응답이 없습니다", "component", "ADB", "addr", "127.0.0.1:"+localPort)
+		slog.Warn("포워딩은 열렸으나 relay-server 응답이 없습니다", "component", "ADB", "addr", "127.0.0.1:"+ usbProxyConfig.LocalPort)
 	}
 }
 
-func setupAndroidAPK(adb, localAPK string) {
+func setupAndroidAPK(adb, localAPK string, remotePort string, relayPkgName string, relaySvcName string) {
 	_ = runADB(3*time.Second, adb, "shell", "pkill", "-x", "relay-server")
 
 	apkBytes, err := os.ReadFile(localAPK)
@@ -352,12 +350,12 @@ func setupAndroidAPK(adb, localAPK string) {
 	_ = runADB(3*time.Second, adb, "shell", "cmd", "deviceidle", "whitelist", "+"+relayPkgName)
 	_ = runADB(3*time.Second, adb, "shell", "device_config", "put", "activity_manager", "max_phantom_processes", "2147483647")
 
-	if err := runADB(5*time.Second, adb, "shell", "am", "start-foreground-service", "-n", relaySvcName); err != nil {
-		_ = runADB(5*time.Second, adb, "shell", "am", "startservice", "-n", relaySvcName)
+	if err := runADB(5*time.Second, adb, "shell", "am", "start-foreground-service", "-n", relaySvcName, "--es", "port", remotePort); err != nil {
+		_ = runADB(5*time.Second, adb, "shell", "am", "startservice", "-n", relaySvcName, "--es", "port", remotePort)
 	}
 }
 
-func setupAndroidBinary(adb, localRelay string) {
+func setupAndroidBinary(adb, localRelay string, remotePort string, remotePath string) {
 	_ = runADB(3*time.Second, adb, "shell", "pkill", "-x", "relay-server")
 
 	if err := runADB(15*time.Second, adb, "push", localRelay, remotePath); err != nil {

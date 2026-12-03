@@ -13,6 +13,27 @@ import (
 	"github.com/go-gost/relay"
 )
 
+//go:embed usb-proxy-config.yml
+var usbProxyConfigBytes []byte
+
+type UsbProxyConfig struct {
+	LocalPort string `yaml:"localPort"`
+	RemotePort string `yaml:"remotePort"`
+	RemotePath string `yaml:"remotePath"`
+	RelayPkgName string `yaml:"relayPkgName"`
+	RelaySvcName string `yaml:"relaySvcName"`
+	UpstreamPort string `yaml:"upstreamPort"`
+}
+
+var getUsbProxyConfig = sync.OnceValue(func() UsbProxyConfig {
+	var usbProxyConfig UsbProxyConfig
+	if err := yaml.Unmarshal(usbProxyConfigBytes, &usbProxyConfig); err != nil {
+		slog.Error("usb proxy config 파싱 실패")
+		os.Exit(1)
+	}
+	return usbProxyConfig
+})
+
 // 아이폰 sing-box 프로필의 uuid("11111111-2222-3333-4444-555555555555")와 동일
 var vlessUUID = [16]byte{
 	0x11, 0x11, 0x11, 0x11, 0x22, 0x22, 0x33, 0x33,
@@ -20,8 +41,10 @@ var vlessUUID = [16]byte{
 }
 
 func main() {
-	listenAddr := flag.String("l", "127.0.0.1:1080", "local relay listen address")
-	upstreamAddr := flag.String("u", "127.0.0.1:1081", "iproxy VLESS upstream address")
+	usbProxyConfig := getUsbProxyConfig()
+	
+	listenAddr := flag.String("l", "127.0.0.1:"+usbProxyConfig.LocalPort, "local relay listen address")
+	upstreamAddr := flag.String("u", "127.0.0.1:"+usbProxyConfig.UpstreamPort, "iproxy VLESS upstream address")
 	flag.Parse()
 
 	logger := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{

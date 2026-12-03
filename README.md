@@ -89,7 +89,7 @@ sudo ./usb-proxy-darwin-arm64
       "type": "vless",
       "tag": "vless-in",
       "listen": "127.0.0.1",
-      "listen_port": 1080,
+      "listen_port": 7080,
       "users": [
         {
           "name": "usb-proxy",

@@ -1,0 +1,6 @@
+localPort: 7080
+remotePort: 7080
+remotePath: "/data/local/tmp/relay-server"
+relayPkgName: "com.example.usbrelay"
+relaySvcName: "com.example.usbrelay/.RelayService"
+upstreamPort: 7081

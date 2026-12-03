@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/go-gost/relay"
+	"github.com/shine-shaan/usb-proxy-client/config"
 )
 
 const udpIdleTimeout = 60 * time.Second
@@ -43,7 +44,9 @@ func parseLogLevel(s string) slog.Level {
 }
 
 func main() {
-	addr := flag.String("l", "127.0.0.1:1080", "listen address")
+	usbProxyConfig := config.Get()
+	
+	addr := flag.String("l", "127.0.0.1:"+usbProxyConfig.LocalPort, "listen address")
 	levelStr := flag.String("level", "info", "log level (debug, info, warn, error)")
 	flag.Parse()
 

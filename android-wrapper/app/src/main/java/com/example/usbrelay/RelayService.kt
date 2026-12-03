@@ -15,13 +15,15 @@ import java.io.File
 class RelayService : Service() {
     @Volatile
     private var isRunning = false
+    @Volatile
+    private var activePort = "7080"
     private var relayProcess: Process? = null
     private var wakeLock: PowerManager.WakeLock? = null
 
     override fun onCreate() {
         super.onCreate()
         createNotificationChannel()
-        val notification = buildNotification()
+        val notification = buildNotification(activePort)
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startForeground(1, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
@@ -36,6 +38,13 @@ class RelayService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val requestedPort = intent?.getStringExtra("port")?.takeIf { it.isNotBlank() } ?: "7080"
+        if (requestedPort != activePort) {
+            activePort = requestedPort
+            val nm = getSystemService(NotificationManager::class.java)
+            nm.notify(1, buildNotification(activePort))
+            relayProcess?.destroy()
+        }
         ensureRelayLoop()
         return START_STICKY
     }
@@ -49,8 +58,9 @@ class RelayService : Service() {
 
         Thread {
             while (isRunning) {
+                val targetPort = activePort
                 try {
-                    val proc = ProcessBuilder(bin.absolutePath, "-l", "127.0.0.1:1080", "-level", "warn")
+                    val proc = ProcessBuilder(bin.absolutePath, "-l", "127.0.0.1:$targetPort", "-level", "warn")
                         .redirectErrorStream(true)
                         .redirectOutput(ProcessBuilder.Redirect.to(logFile))
                         .start()
@@ -77,7 +87,7 @@ class RelayService : Service() {
         }
     }
 
-    private fun buildNotification(): Notification {
+    private fun buildNotification(port: String): Notification {
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             Notification.Builder(this, "usb_relay_ch")
         } else {
@@ -86,7 +96,7 @@ class RelayService : Service() {
         }
         return builder
             .setContentTitle("USB Relay 실행 중")
-            .setContentText("로컬 프록시 중계 활성 (127.0.0.1:1080)")
+            .setContentText("로컬 프록시 중계 활성 (127.0.0.1:$port)")
             .setSmallIcon(android.R.drawable.stat_sys_upload_done)
             .setOngoing(true)
             .build()

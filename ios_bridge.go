@@ -17,11 +17,7 @@ import (
 	"time"
 
 	"github.com/go-gost/relay"
-)
-
-const (
-	iosUpstreamPort = "1081"
-	iosRemotePort   = "1080"
+	"github.com/shine-shaan/usb-proxy-client/config"
 )
 
 // 아이폰 sing-box MT 프로필의 uuid("11111111-2222-3333-4444-555555555555")와 동일
@@ -36,6 +32,7 @@ type IOSManager struct {
 	ideviceIDPath string
 	listenAddr    string
 	upstreamAddr  string
+	upstreamPort  string 
 	remotePort    string
 	iproxyCmd     *exec.Cmd
 	ln            net.Listener
@@ -43,6 +40,8 @@ type IOSManager struct {
 }
 
 func newIOSManager(listenAddr string) *IOSManager {
+	usbProxyConfig := config.Get()
+	
 	iproxyPath := findSystemBinary("iproxy")
 	ideviceIDPath := findSystemBinary("idevice_id")
 
@@ -56,8 +55,9 @@ func newIOSManager(listenAddr string) *IOSManager {
 		iproxyPath:    iproxyPath,
 		ideviceIDPath: ideviceIDPath,
 		listenAddr:    listenAddr,
-		upstreamAddr:  "127.0.0.1:" + iosUpstreamPort,
-		remotePort:    iosRemotePort,
+		upstreamAddr:  "127.0.0.1:" + usbProxyConfig.UpstreamPort,
+		upstreamPort:  usbProxyConfig.UpstreamPort,
+		remotePort:    usbProxyConfig.RemotePort,
 	}
 }
 
@@ -177,7 +177,7 @@ func (m *IOSManager) ensureIProxyLocked() (bool, error) {
 	}
 	m.iproxyPath = iproxyPath
 
-	cmd := exec.Command(m.iproxyPath, iosUpstreamPort, m.remotePort)
+	cmd := exec.Command(m.iproxyPath, m.upstreamPort, m.remotePort)
 	if runtime.GOOS == "windows" {
 		cmd.Dir = filepath.Dir(m.iproxyPath)
 	}
@@ -364,7 +364,7 @@ func writeRelayResp(w io.Writer, status uint8) error {
 	return err
 }
 
-// probeIOSUpstream은 iproxy 너머 아이폰 sing-box(VLESS 1080)가 실제로 열려 있는지 확인합니다.
+// probeIOSUpstream은 iproxy 너머 아이폰 sing-box(VLESS)가 실제로 열려 있는지 확인합니다.
 func probeIOSUpstream(addr string) bool {
 	conn, err := net.DialTimeout("tcp", addr, 500*time.Millisecond)
 	if err != nil {
