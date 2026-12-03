@@ -39,6 +39,10 @@ you may use mobile data with this client
 
 ### linux
 
+> if your ios device can not connect with usb proxy, check is your linux already installed "usbmuxd" package.
+
+> "usbmuxd" install command `sudo apt install -y usbmuxd`
+
 ``` bash
 chmod +x ./usb-proxy-linux
 sudo ./usb-proxy-linux
