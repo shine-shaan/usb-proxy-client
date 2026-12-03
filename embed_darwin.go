@@ -11,6 +11,10 @@ import (
 	"path/filepath"
 )
 
+func resolveIproxyBinary(defaultPath string) (string, error) {
+	return defaultPath, nil
+}
+
 //go:embed assets/usb-relay.apk
 var relayPayload []byte
 

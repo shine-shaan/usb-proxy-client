@@ -171,7 +171,16 @@ func (m *IOSManager) ensureIProxyLocked() (bool, error) {
 		return false, nil
 	}
 
+	iproxyPath, err := resolveIproxyBinary(m.iproxyPath)
+	if err != nil {
+		return false, fmt.Errorf("iproxy 임베딩 실행 실패: %w", err)
+	}
+	m.iproxyPath = iproxyPath
+
 	cmd := exec.Command(m.iproxyPath, iosUpstreamPort, m.remotePort)
+	if runtime.GOOS == "windows" {
+		cmd.Dir = filepath.Dir(m.iproxyPath)
+	}
 	cmd.Stdout = nil
 	cmd.Stderr = nil
 	if err := cmd.Start(); err != nil {

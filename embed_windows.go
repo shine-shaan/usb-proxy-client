@@ -4,11 +4,54 @@ package main
 
 import (
 	"bytes"
-	_ "embed"
+	"embed"
+	"io/fs"
 	"fmt"
 	"os"
 	"path/filepath"
 )
+
+//go:embed assets/iproxy-win64/*
+var winIproxyFS embed.FS
+
+func resolveIproxyBinary(defaultPath string) (string, error) {
+	baseDir, err := os.UserCacheDir()
+	if err != nil {
+		baseDir = os.TempDir()
+	}
+
+	targetDir := filepath.Join(baseDir, "usb-proxy-client", "iproxy-1.4.0")
+	if err := os.MkdirAll(targetDir, 0755); err != nil {
+		return "", err
+	}
+
+	entries, err := fs.ReadDir(winIproxyFS, "assets/iproxy-win64")
+	if err != nil {
+		return "", err
+	}
+
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue
+		}
+		name := entry.Name()
+		data, err := winIproxyFS.ReadFile("assets/iproxy-win64/" + name)
+		if err != nil {
+			return "", err
+		}
+
+		dstPath := filepath.Join(targetDir, name)
+		if info, err := os.Stat(dstPath); err == nil && info.Size() == int64(len(data)) {
+			continue
+		}
+
+		if err := os.WriteFile(dstPath, data, 0755); err != nil {
+			return "", err
+		}
+	}
+
+	return filepath.Join(targetDir, "iproxy.exe"), nil
+}
 
 //go:embed assets/usb-relay.apk
 var relayPayload []byte
