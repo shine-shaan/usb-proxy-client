@@ -39,11 +39,10 @@ type IOSManager struct {
 	running       bool
 }
 
-func newIOSManager(listenAddr string) *IOSManager {
-	usbProxyConfig := config.Get()
-	
-	iproxyPath := findSystemBinary("iproxy")
-	ideviceIDPath := findSystemBinary("idevice_id")
+func newIOSManager(listenAddr, embedDir string) *IOSManager {
+	cfg := config.Get()
+	iproxyPath := findSystemBinary("iproxy", embedDir)
+	ideviceIDPath := findSystemBinary("idevice_id", embedDir)
 
 	if iproxyPath != "" {
 		slog.Info("iOS 연동 도구 확인됨", "component", "IOS", "iproxy", iproxyPath, "idevice_id", ideviceIDPath)
@@ -55,43 +54,46 @@ func newIOSManager(listenAddr string) *IOSManager {
 		iproxyPath:    iproxyPath,
 		ideviceIDPath: ideviceIDPath,
 		listenAddr:    listenAddr,
-		upstreamAddr:  "127.0.0.1:" + usbProxyConfig.UpstreamPort,
-		upstreamPort:  usbProxyConfig.UpstreamPort,
-		remotePort:    usbProxyConfig.RemotePort,
+		upstreamAddr:  "127.0.0.1:" + cfg.UpstreamPort,
+		upstreamPort:  cfg.UpstreamPort,
+		remotePort:    cfg.RemotePort,
 	}
 }
 
-func findSystemBinary(name string) string {
+func findSystemBinary(name, embedDir string) string {
 	candidates := []string{name}
 	if runtime.GOOS == "windows" && !strings.HasSuffix(strings.ToLower(name), ".exe") {
 		candidates = []string{name + ".exe", name}
 	}
 
-	for _, c := range candidates {
-		if p, err := exec.LookPath(c); err == nil {
-			return p
-		}
+	var searchDirs []string
+	if embedDir != "" {
+		searchDirs = append(searchDirs, embedDir)
 	}
-
-	var extraDirs []string
+	if exe, err := os.Executable(); err == nil {
+		searchDirs = append(searchDirs, filepath.Dir(exe))
+	}
 	switch runtime.GOOS {
 	case "darwin":
-		extraDirs = []string{"/opt/homebrew/bin", "/usr/local/bin", "/usr/bin"}
+		searchDirs = append(searchDirs, "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin")
 	case "linux":
-		extraDirs = []string{"/usr/local/bin", "/usr/bin", "/bin"}
+		searchDirs = append(searchDirs, "/usr/local/bin", "/usr/bin", "/bin")
 	case "windows":
-		if exe, err := os.Executable(); err == nil {
-			extraDirs = append(extraDirs, filepath.Dir(exe))
-		}
-		extraDirs = append(extraDirs, filepath.Join(os.TempDir(), "usb-proxy-bins"))
+		searchDirs = append(searchDirs, filepath.Join(os.TempDir(), "usb-proxy-bins"))
 	}
 
-	for _, dir := range extraDirs {
+	for _, dir := range searchDirs {
 		for _, c := range candidates {
 			full := filepath.Join(dir, c)
 			if info, err := os.Stat(full); err == nil && !info.IsDir() {
 				return full
 			}
+		}
+	}
+
+	for _, c := range candidates {
+		if p, err := exec.LookPath(c); err == nil {
+			return p
 		}
 	}
 	return ""
@@ -182,7 +184,7 @@ func (m *IOSManager) ensureIProxyLocked() (bool, error) {
 		cmd.Dir = filepath.Dir(m.iproxyPath)
 	}
 	cmd.Stdout = nil
-	cmd.Stderr = nil
+	cmd.Stderr = os.Stderr
 	if err := cmd.Start(); err != nil {
 		return false, fmt.Errorf("iproxy 실행 실패: %w", err)
 	}

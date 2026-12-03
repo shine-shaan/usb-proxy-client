@@ -50,7 +50,7 @@ func main() {
 	ensureADBServer(bins.ADB)
 
 	tun := newTunManager(bins.Tun2Socks)
-	iosMgr := newIOSManager("127.0.0.1:" + usbProxyConfig.LocalPort)
+	iosMgr := newIOSManager("127.0.0.1:" + usbProxyConfig.LocalPort, filepath.Dir(bins.ADB))
 
 	sigCh := make(chan os.Signal, 1)
 	signal.Notify(sigCh, os.Interrupt, syscall.SIGTERM)
