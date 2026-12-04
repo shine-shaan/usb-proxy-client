@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"flag"
 	"fmt"
 	"io"
 	"log/slog"
@@ -22,11 +23,54 @@ import (
 	"github.com/shine-shaan/usb-proxy-client/config"
 )
 
+var Version="dev"
+var Contributor="shine-shaan"
+var Builder="shine-shaan"
+var BuildDate=""
+var Description="usb proxy client for using labtop with mobile network"
+
 func main() {
 	logger := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{
 		Level: slog.LevelInfo,
 	}))
 	slog.SetDefault(logger)
+
+	var showVersion bool
+	var showContributor bool
+	var showBuilder bool
+	var showHelp bool
+	flag.BoolVar(&showVersion, "version", false, "버전 출력")
+	flag.BoolVar(&showVersion, "V", false, "버전 출력")
+	flag.BoolVar(&showVersion, "v", false, "버전 출력")
+	flag.BoolVar(&showContributor, "contributor", false, "기여자 출력")
+	flag.BoolVar(&showBuilder, "builder", false, "바이너리 빌더 출력")
+	flag.BoolVar(&showHelp, "h", false, "도움말 출력")
+	flag.BoolVar(&showHelp, "H", false, "도움말 출력")
+	flag.BoolVar(&showHelp, "help", false, "도움말 출력")
+	flag.Parse()
+
+	if showVersion {
+		fmt.Println(Version)
+		os.Exit(0)
+	}
+
+	if showContributor {
+		fmt.Println(Contributor)
+		os.Exit(0)
+	}
+
+	if showBuilder {
+		fmt.Printf("build by : %s\nbuild at : %s\n", Builder, BuildDate)
+		os.Exit(0)
+	}
+
+	if showHelp {
+		fmt.Println(Description)
+		fmt.Println(Version)
+		fmt.Println(Contributor)
+		fmt.Printf("build by : %s\nbuild at : %s\n", Builder, BuildDate)
+		os.Exit(0)
+	}
 
 	usbProxyConfig := config.Get()
 

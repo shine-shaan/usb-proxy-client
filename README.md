@@ -134,9 +134,12 @@ sudo ./usb-proxy-darwin-arm64
 > binary file path will be [/var/lib/usb-proxy-client/usb-proxy-linux-amd64]
 
 ``` bash
+## build binary
+make -j build-all
+
 ## binary file copy to /var directory
 sudo mkdir -p /var/lib/usb-proxy-client
-sudo cp ./usb-proxy-linux-amd64 /var/lib/usb-proxy-client/usb-proxy-linux-amd64
+sudo cp ./build_output/usb-proxy-linux-amd64 /var/lib/usb-proxy-client/usb-proxy-client
 
 
 ## service file copy to /etc/systemd directory
@@ -188,4 +191,6 @@ _build environment based on linux_
 ```
   go mod tidy
   CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o usb-proxy-linux-amd64 .
+  ## or build for all os and architecture
+  make -j build-all
 ```

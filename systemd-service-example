@@ -3,7 +3,7 @@ Description=Service for usb proxy client, using mobile data on your device netwo
 After=network.target
 
 [Service]
-ExecStart=/var/lib/usb-proxy-client/usb-proxy-linux-amd64
+ExecStart=/var/lib/usb-proxy-client/usb-proxy-client
 User=root
 Restart=on-failure
 WorkingDirectory=/var/lib/usb-proxy-client
