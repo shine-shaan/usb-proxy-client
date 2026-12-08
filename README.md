@@ -39,10 +39,6 @@ you may use mobile data with this client
 
 ### linux
 
-> if your ios device can not connect with usb proxy, check is your linux already installed "usbmuxd" package.
-
-> "usbmuxd" install command `sudo apt install -y usbmuxd`
-
 ``` bash
 chmod +x ./usb-proxy-linux
 sudo ./usb-proxy-linux
@@ -51,9 +47,6 @@ sudo ./usb-proxy-linux
 ### mac
 
 ``` bash
-## (libimobiledevice-tuils) package required only ios mobile, if your mobile is android, just exec binary
-brew install libimobiledevice
-
 xattr -cr ./usb-proxy-darwin-arm64
 chmod +x ./usb-proxy-darwin-arm64
 sudo ./usb-proxy-darwin-arm64
