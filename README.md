@@ -18,7 +18,7 @@ you may use mobile data with this client
 
 ## tested environment
 
-> on 0.1.0 release version
+> on 0.2.1 release version
 - ubuntu 26.04 + android
   - firefox browser
   - curl command
